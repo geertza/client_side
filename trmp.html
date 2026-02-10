@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://cdn.jsdelivr.net" rel="stylesheet">
+    <title>D&D Character Creator</title>
+    <style>
+        .die { 
+            display: inline-flex; justify-content: center; align-items: center;
+            width: 60px; height: 60px; font-size: 2rem; font-weight: bold;
+            border: 2px solid #333; border-radius: 10px; margin: 5px; background: white;
+            transition: transform 0.1s;
+        }
+        .dropped { background: #ffcccc; color: #cc0000; border-color: #cc0000; text-decoration: line-through; opacity: 0.6; }
+        
+        /* Shaking Animation */
+        .rolling { animation: shake 0.15s infinite; }
+        @keyframes shake {
+            0% { transform: translate(2px, 1px) rotate(0deg); }
+            50% { transform: translate(-1px, -2px) rotate(-2deg); }
+            100% { transform: translate(1px, 2px) rotate(2deg); }
+        }
+
+        .stat-input { font-weight: bold; font-size: 1.2rem; background-color: #f8f9fa !important; }
+        .stat-input.filled { border-color: #198754; background-color: #e8f5e9 !important; }
+    </style>
+</head>
+<body class="bg-dark p-4">
+
+<div class="container bg-white p-4 shadow rounded">
+    <form id="charForm">
+        
+        <div class="row g-2 mb-4">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Name</label>
+                <input type="text" id="charName" class="form-control" placeholder="Enter name..." oninput="checkFinish()">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-bold">Race</label>
+                <select class="form-select"><option>Human</option><option>Elf</option><option>Dwarf</option></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Class</label>
+                <select class="form-select"><option>Fighter</option><option>Wizard</option><option>Rogue</option></select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label fw-bold">Alignment</label>
+                <select class="form-select"><option>Lawful Good</option><option>True Neutral</option><option>Chaotic Evil</option></select>
+            </div>
+        </div>
+
+        <!-- 2. Stats Section (Middle, All the way across) -->
+        <div class="row g-2 mb-5 text-center bg-light p-3 rounded border">
+            <div class="col-2"><label class="small fw-bold">STR</label><input type="number" id="STR" class="form-control text-center stat-input" readonly></div>
+            <div class="col-2"><label class="small fw-bold">DEX</label><input type="number" id="DEX" class="form-control text-center stat-input" readonly></div>
+            <div class="col-2"><label class="small fw-bold">CON</label><input type="number" id="CON" class="form-control text-center stat-input" readonly></div>
+            <div class="col-2"><label class="small fw-bold">INT</label><input type="number" id="INT" class="form-control text-center stat-input" readonly></div>
+            <div class="col-2"><label class="small fw-bold">WIS</label><input type="number" id="WIS" class="form-control text-center stat-input" readonly></div>
+            <div class="col-2"><label class="small fw-bold">CHA</label><input type="number" id="CHA" class="form-control text-center stat-input" readonly></div>
+        </div>
+
+        <!-- 3. Dice Rolling Section (Bottom) -->
+        <div class="card shadow-sm mx-auto" style="max-width: 600px;">
+            <div class="card-header bg-success text-white text-center">
+                <h5 class="mb-0">Stat Roller (4d6 Drop Lowest)</h5>
+            </div>
+            <div class="card-body text-center">
+                <div id="diceDisplay" class="mb-3 d-flex justify-content-center">
+                    <div class="die">?</div><div class="die">?</div><div class="die">?</div><div class="die">?</div>
+                </div>
+                
+                <button type="button" id="rollBtn" class="btn btn-success btn-lg px-5" onclick="handleAnimatedRoll()">Roll Dice</button>
+                
+                <div id="assignArea" class="mt-4 d-none">
+                    <p class="mb-2 fw-bold">Total: <span id="currentSumText" class="badge bg-primary fs-5">0</span></p>
+                    <div class="d-flex flex-wrap gap-2 justify-content-center">
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="STR">Assign STR</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="DEX">Assign DEX</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="CON">Assign CON</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="INT">Assign INT</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="WIS">Assign WIS</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm assign-btn" data-stat="CHA">Assign CHA</button>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-end d-none" id="finishArea">
+                <button type="button" class="btn btn-dark" onclick="window.print()">Print Character Sheet</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+    let currentSum = 0;
+    const diceIcons = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
+
+    async function handleAnimatedRoll() {
+        const rollBtn = document.getElementById('rollBtn');
+        const diceDisplay = document.getElementById('diceDisplay');
+        const assignArea = document.getElementById('assignArea');
+        
+        rollBtn.disabled = true;
+        assignArea.classList.add('d-none');
+        
+        // 1. Setup dice with animation class
+        diceDisplay.innerHTML = `<div class="die rolling">?</div>`.repeat(4);
+        const dice = document.querySelectorAll('.die');
+
+        // 2. Flicker values
+        let flicker = setInterval(() => {
+            dice.forEach(d => d.innerText = diceIcons[Math.floor(Math.random() * 6)]);
+        }, 80);
+
+        // 3. Stop after 800ms and calculate
+        setTimeout(() => {
+            clearInterval(flicker);
+            let results = Array.from({length: 4}, () => Math.floor(Math.random() * 6) + 1);
+            let lowest = Math.min(...results);
+            let lowestIdx = results.indexOf(lowest);
+            currentSum = results.reduce((a, b) => a + b, 0) - lowest;
+
+            // Render final result
+            diceDisplay.innerHTML = "";
+            results.forEach((val, i) => {
+                const dieDiv = document.createElement('div');
+                dieDiv.className = `die ${i === lowestIdx ? 'dropped' : ''}`;
+                dieDiv.innerText = diceIcons[val - 1];
+                diceDisplay.appendChild(dieDiv);
+            });
+
+            document.getElementById('currentSumText').innerText = currentSum;
+            assignArea.classList.remove('d-none');
+            rollBtn.disabled = false;
+        }, 800);
+    }
+
+    // Delegation for assign buttons
+    document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('assign-btn')) {
+            const stat = e.target.getAttribute('data-stat');
+            const input = document.getElementById(stat);
+            
+            input.value = currentSum;
+            input.classList.add('filled');
+            e.target.disabled = true;
+            
+            document.getElementById('assignArea').classList.add('d-none');
+            document.getElementById('diceDisplay').innerHTML = `<div class="die">?</div>`.repeat(4);
+            checkFinish();
+        }
+    });
+
+    function checkFinish() {
+        const nameFilled = document.getElementById('charName').value.trim() !== "";
+        const statsFilled = document.querySelectorAll('.stat-input.filled').length === 6;
+        
+        if (nameFilled && statsFilled) {
+            document.getElementById('finishArea').classList.remove('d-none');
+            document.getElementById('rollBtn').classList.add('d-none');
+        }
+    }
+</script>
+</body>
+</html>
